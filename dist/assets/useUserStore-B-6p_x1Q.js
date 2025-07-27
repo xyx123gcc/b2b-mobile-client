@@ -1,0 +1,1 @@
+import{at as s}from"./index-3yrHM_0G.js";const r=s("user",{state:()=>({user:JSON.parse(localStorage.getItem("user")||"null")}),getters:{isLoggedIn:e=>!!e.user},actions:{setUser(e){this.user=e,localStorage.setItem("user",JSON.stringify(e))},logout(){this.user=null,localStorage.removeItem("user")}}});export{r as u};
