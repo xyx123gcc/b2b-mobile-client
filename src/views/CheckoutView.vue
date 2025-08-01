@@ -17,8 +17,16 @@
 
     <!-- 主内容区域 -->
     <div v-else-if="checkoutItems.length > 0">
-      <!-- 收货信息 -->
-      <van-cell-group inset title="收货信息">
+      <!-- 配送方式选择 -->
+      <van-cell-group inset title="配送方式">
+        <van-radio-group v-model="deliveryType" direction="horizontal" class="delivery-radio-group">
+          <van-radio name="delivery">商家配送</van-radio>
+          <van-radio name="pickup">上门自提</van-radio>
+        </van-radio-group>
+      </van-cell-group>
+      
+      <!-- 收货信息 (商家配送时显示) -->
+      <van-cell-group v-if="deliveryType === 'delivery'" inset title="收货信息">
         <van-cell is-link @click="showAddressPopup = true">
           <template #title>
             <span class="cell-label">当前地址</span>
@@ -28,11 +36,16 @@
             <span v-else class="placeholder-text">请选择或新增收货地址</span>
           </template>
         </van-cell>
-        <!-- 地址详情展示 -->
         <div v-if="selectedAddress" class="address-details">
             <div class="contact-info">{{ selectedAddress.name }} {{ selectedAddress.phone }}</div>
             <div class="address-text">{{ selectedAddress.detail }}</div>
         </div>
+      </van-cell-group>
+
+      <!-- 自提信息 (上门自提时显示) -->
+      <van-cell-group v-if="deliveryType === 'pickup'" inset title="自提信息">
+        <van-cell title="自提地址" :label="pickupAddress" />
+        <van-cell title="提货提示" label="下单成功后，请凭订单信息在营业时间到店自提。" />
       </van-cell-group>
 
       <!-- 商品清单 -->
@@ -112,7 +125,7 @@
       button-text="提交订单"
       @submit="triggerSubmitConfirmation"
       :loading="isSubmitting"
-      :disabled="!selectedAddress || isOverCredit || pageLoading"
+      :disabled="isSubmitDisabled || isOverCredit || pageLoading"
     >
       <template #tip>
         可用额度: <span class="credit-value">¥{{ availableCredit }}</span>
@@ -126,7 +139,7 @@
 import { ref, onMounted, computed, watch, reactive } from 'vue';
 import { useRouter, onBeforeRouteLeave } from 'vue-router';
 import { useCheckoutStore } from '@/stores/useCheckoutStore';
-import { useCartStore } from '@/stores/useCartStore'; // 需要用它来移除已下单的商品
+import { useCartStore } from '@/stores/useCartStore';
 import request from '@/utils/request';
 import { showToast, showSuccessToast, showConfirmDialog } from 'vant';
 
@@ -137,6 +150,8 @@ const cartStore = useCartStore();
 // --- 页面状态 ---
 const pageLoading = ref(true);
 const isSubmitting = ref(false);
+const deliveryType = ref('delivery'); // 新增：配送方式状态
+const pickupAddress = "康乐新村22号门面"; // 新增：自提地址常量
 
 // --- 订单数据 ---
 const checkoutItems = ref([]);
@@ -157,48 +172,45 @@ const selectedAddress = ref(null);
 const availableCredit = computed(() => parseFloat(financeSummary.value.available_credit).toFixed(2));
 const isOverCredit = computed(() => totalAmount.value > financeSummary.value.available_credit);
 
+// 新增：计算提交按钮是否应该被禁用
+const isSubmitDisabled = computed(() => {
+  if (deliveryType.value === 'delivery') {
+    // 配送模式下，必须选择一个地址
+    return !selectedAddress.value;
+  }
+  // 自提模式下，没有地址限制，不禁用
+  return false;
+});
+
 // --- 生命周期钩子 ---
 onMounted(async () => {
     pageLoading.value = true;
     
-    // 从 checkoutStore 获取商品数据
     const itemsFromStore = checkoutStore.itemsToCheckout;
-
     if (!itemsFromStore || itemsFromStore.length === 0) {
         showToast('没有需要结算的商品');
-        router.replace('/cart'); // 使用 replace 避免用户可以返回到空的结算页
+        router.replace('/cart');
         return;
     }
     checkoutItems.value = itemsFromStore;
 
-    // 并行获取财务信息和地址列表，加快加载速度
     await Promise.all([
         fetchFinanceSummary(),
-        fetchAddresses(true) // 传入 true 表示是初始加载
+        fetchAddresses(true)
     ]);
 
     pageLoading.value = false;
 });
 
 onBeforeRouteLeave((to, from) => {
-    // 定义一个白名单，包含所有从结算页出发的“正常”业务流程路由
-    const safeRoutes = [
-        'my-orders',           // 提交订单成功后跳转的页面
-        'address-management',  // 去管理/新增地址
-    ];
-
-    // 如果目标路由不在白名单内，我们才认为用户是放弃了结算
+    const safeRoutes = ['my-orders', 'address-management'];
     if (!safeRoutes.includes(to.name)) {
-
         checkoutStore.clearCheckout();
     }
 });
 
-
 // --- 方法 ---
-
 const goBack = () => {
-  // 手动点击返回，也视为放弃结算
   checkoutStore.clearCheckout();
   router.back();
 };
@@ -217,7 +229,6 @@ const fetchAddresses = async (isInitialLoad = false) => {
     try {
         const res = await request.get('/client/addresses');
         addresses.value = res.data;
-        // 如果是首次加载，自动选择第一个地址作为默认地址
         if (isInitialLoad && addresses.value.length > 0) {
             selectedAddress.value = addresses.value[0];
         }
@@ -225,7 +236,7 @@ const fetchAddresses = async (isInitialLoad = false) => {
         showToast('加载地址失败');
     } finally {
         addressLoading.value = false;
-        addressFinished.value = true; // 地址列表通常一次性加载完
+        addressFinished.value = true;
     }
 };
 
@@ -241,14 +252,14 @@ const gotoAddressManagement = () => {
 const triggerSubmitConfirmation = () => {
     if (isSubmitting.value) return;
 
-    if (!selectedAddress.value) {
+    if (deliveryType.value === 'delivery' && !selectedAddress.value) {
         showToast('请选择一个收货地址');
         return;
     }
 
     showConfirmDialog({
         title: '确认订单',
-        message: `本次结算总金额为 ¥${totalAmount.value.toFixed(2)}，将占用您的信用额度。`,
+        message: `本次结算总金额为 ¥${totalAmount.value.toFixed(2)}。`,
         confirmButtonText: '确定提交',
     }).then(() => {
         submitOrder();
@@ -257,37 +268,42 @@ const triggerSubmitConfirmation = () => {
 
 const submitOrder = async () => {
     isSubmitting.value = true;
-    try {
-        const payload = {
+    let payload;
+    let url;
+
+    const commonItems = checkoutItems.value.map(item => ({
+        skuId: item.skuId,
+        quantity: item.quantity,
+        productId: item.productId,
+        productName: item.productName,
+        specText: item.specText,
+    }));
+
+    if (deliveryType.value === 'delivery') {
+        url = '/client/orders';
+        payload = {
             receiver_name: selectedAddress.value.name,
             receiver_phone: selectedAddress.value.phone,
             receiver_address: selectedAddress.value.detail,
             remark: remark.value,
-            items: checkoutItems.value.map(item => ({
-                skuId: item.skuId,
-                quantity: item.quantity,
-                        // 确保这些字段存在于 checkoutItems 的数据中！
-        // 如果不存在，您需要修改 checkoutStore 的逻辑，
-        // 在商品添加到 checkoutStore 时就带上这些信息。
-        productId: item.productId || item.spuId, // 假设前端使用 productId 或 spuId
-        productName: item.productName,
-        specText: item.specText,
-            })),
+            items: commonItems,
         };
+    } else { // pickup
+        url = '/client/orders/pickup';
+        payload = {
+            remark: remark.value,
+            items: commonItems,
+        };
+    }
 
-        await request.post('/client/orders', payload);
+    try {
+        await request.post(url, payload);
         showSuccessToast('订单提交成功！');
 
-        // 从购物车中移除已下单的商品
         const checkoutSkuIds = checkoutItems.value.map(item => item.skuId);
         cartStore.removeFromCart(checkoutSkuIds);
-
-        // 清理 checkoutStore
         checkoutStore.clearCheckout();
-
-        // 跳转到订单列表页
         router.replace({ name: 'my-orders' });
-
     } catch (error) {
         const msg = error.response?.data?.message || '订单提交失败';
         showToast(msg);
@@ -348,7 +364,7 @@ const submitOrder = async () => {
 .address-popup-container {
     display: flex;
     flex-direction: column;
-    height: 70vh; /* 弹出层高度 */
+    height: 70vh;
 }
 .popup-title {
     text-align: center;
@@ -363,5 +379,10 @@ const submitOrder = async () => {
 .popup-footer {
     padding: 8px 16px;
     border-top: 1px solid #ebedf0;
+}
+.delivery-radio-group {
+  padding: 10px 16px;
+  display: flex;
+  gap: 20px;
 }
 </style>

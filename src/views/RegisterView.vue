@@ -61,7 +61,8 @@ const phoneValidator = (val) => {
             contact_phone: form.contact_phone || null,
       };
       await request.post('/client/auth/register', payload);
-      showToast({ type: 'success', message: '注册成功，请等待管理员审核后登录！' });
+      showToast({ type: 'success', message: '注册成功！' });
+      //showToast({ type: 'success', message: '注册成功，请等待管理员审核后登录！' });
       router.push('/login');
     } catch (error) {
       console.error("Register failed:", error);
