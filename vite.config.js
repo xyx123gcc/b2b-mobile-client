@@ -8,10 +8,21 @@ import path from 'path'
 // 即使你主要用 Vant，保留 Element Plus 的解析器也无妨，以备不时之需
 import Components from 'unplugin-vue-components/vite'
 import { VantResolver } from '@vant/auto-import-resolver'
-
+import { terser } from 'rollup-plugin-terser';
 
 // https://vitejs.dev/config/
 export default defineConfig({
+   build: {
+    rollupOptions: {
+      plugins: [
+        terser({
+          compress: {
+            drop_console: true, // 启用此选项以删除 console.log
+          },
+        }),
+      ],
+    },
+  },
   /**
    * base: 部署应用时的基本 URL。
    * 由于移动端应用通常部署在域名的根目录，所以这里设置为 '/'。

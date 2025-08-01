@@ -41,7 +41,9 @@ import request from '@/utils/request';
 import { showToast } from 'vant';
 import { useChatStore } from '@/stores/chatStore'; // 引入 chat store
 import { useUserStore } from '@/stores/useUserStore'; // 引入 user store
+import { useCartStore } from '@/stores/useCartStore';
 
+const cartStore = useCartStore();
 const route = useRoute();
 const router = useRouter();
 const chatStore = useChatStore(); // 初始化 chat store
@@ -71,8 +73,12 @@ const onSubmit = async () => {
     userStore.setUser(response.data.user);
     showToast({ type: 'success', message: '登录成功！' });
     
+
     // **优化点**：登录成功后，立即获取一次未读消息数
     await chatStore.fetchUnreadCount();
+
+      // 【新增】初始化购物车，触发合并
+  await cartStore.initializeCart();
 
     // 跳转到目标页面
     const redirectPath = route.query.redirect || '/';

@@ -208,16 +208,18 @@ const handleLogout = () => {
         title: '确认退出', 
         message: '您确定要退出登录吗？' 
     }).then(() => {
+      console.log("点击退出按钮")
         // 清理 Pinia store 和 localStorage
         userStore.logout();
-        cartStore.clearCart(); 
+        cartStore.clearCartOnLogout();
         localStorage.removeItem('token');
 
         // 重置页面上的响应式数据
         user.value = null;
         financeSummary.value = { outstanding_balance: 0, frozen_amount: 0, credit_limit: 0, available_credit: 0 };
         orderStats.value = { '待确认': 0, '待配送': 0, '待收货': 0, '已完成': 0 };
-        
+              // 【新增】清空 store 中的购物车数据
+        console.log("点击退出按钮")
         showSuccessToast('已安全退出');
         router.push('/');
     }).catch(() => {});

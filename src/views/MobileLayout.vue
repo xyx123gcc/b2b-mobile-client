@@ -139,6 +139,8 @@ const stopPolling = () => {
 onMounted(() => {
   // 组件挂载时，如果用户已登录，则开始轮询
   //console.log(cartStore.cartItemCount);
+  //应用首次加载时，需要初始化购物车。
+  cartStore.initializeCart();
   if (localStorage.getItem('token')) {
     startPolling();
   }
