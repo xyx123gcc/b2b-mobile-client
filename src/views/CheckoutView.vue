@@ -383,6 +383,16 @@ const submitOrder = async () => {
 .delivery-radio-group {
   padding: 10px 16px;
   display: flex;
-  gap: 20px;
+  gap: 10px;
+}
+/* 使用深度选择器 :deep() 来穿透 scoped 限制，修改 Vant 组件的内部样式 */
+:deep(.delivery-radio-group .van-radio__label) {
+  font-size: 14px; /* 将字体大小强制设置为 14px，这是Vant的通用标准字号 */
+  color: #323233; /* 确保字体颜色是标准的黑色 */
+}
+
+/* 您也可以稍微调整一下图标和文字之间的间距（可选） */
+:deep(.delivery-radio-group .van-radio__icon) {
+  margin-right: 6px; /* 默认是 8px，可以稍微调小一点 */
 }
 </style>
